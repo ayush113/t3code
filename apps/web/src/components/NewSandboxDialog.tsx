@@ -27,7 +27,6 @@ import {
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
 import {
   Dialog,
   DialogDescription,
@@ -76,7 +75,6 @@ function NewSandboxDialog({
   const provider =
     providers.find((candidate) => candidate.id === pickedProvider) ?? providers[0] ?? null;
   const [picked, setPicked] = useState<Record<string, string>>({});
-  const [forwardAgentSignIns, setForwardAgentSignIns] = useState(true);
   const values = provider ? sandboxOptionValues(provider.driver, picked) : {};
   const complete = provider !== null && sandboxOptionsComplete(provider.driver, values);
 
@@ -96,7 +94,8 @@ function NewSandboxDialog({
         threadId: threadRef.threadId,
         providerId: provider.id,
         options: values,
-        forwardAgentSignIns,
+        // The server cannot copy agent sign-ins to a sandbox yet.
+        forwardAgentSignIns: false,
       },
     });
   };
@@ -205,19 +204,6 @@ function NewSandboxDialog({
                   onChange={(value) => setPicked((current) => ({ ...current, [option.id]: value }))}
                 />
               ))}
-              <label className="flex items-start gap-2 text-sm">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={forwardAgentSignIns}
-                  onCheckedChange={(checked) => setForwardAgentSignIns(checked === true)}
-                />
-                <span className="flex flex-col gap-0.5">
-                  <T>Use this machine's agent sign-ins</T>
-                  <span className="text-muted-foreground text-xs">
-                    <T>Copies Codex and Claude sign-ins to the sandbox so agents work there.</T>
-                  </span>
-                </span>
-              </label>
             </form>
           )}
         </DialogPanel>

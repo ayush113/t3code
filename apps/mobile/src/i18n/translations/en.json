@@ -13722,8 +13722,6 @@
   "423ca880db1f1538": "Asking for sandbox providers…",
   "f27e05558199a330": "This machine has no sandbox provider. Add one in Settings → Sandboxes.",
   "e725b27ad71c50ed": "Add its API key in Settings → Sandboxes.",
-  "3007b15e125f0bf8": "Pass agent sign-ins",
-  "e8a1c525f113eaf7": "Copy this machine's agent sign-ins to the sandbox.",
   "d44e191045677556": "Starting sandbox…",
   "564cce64191a801e": "Start sandbox",
   "43530a4379025db3": "The host could not forward this.",

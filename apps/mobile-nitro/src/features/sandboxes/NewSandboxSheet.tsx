@@ -26,7 +26,7 @@ import { GroupedSection } from "../../ui/Grouped.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic } from "../../ui/uikit.ts";
-import { ChoiceRow, ToggleRow } from "../settings/controls.tsx";
+import { ChoiceRow } from "../settings/controls.tsx";
 import { SandboxOptionFields } from "./SandboxOptionFields.tsx";
 
 /**
@@ -53,7 +53,6 @@ export function NewSandboxSheet() {
     usable.find((entry) => entry.configured && entry.problem === null) ??
     null;
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
-  const [forwardSignIns, setForwardSignIns] = useState(false);
   const [starting, setStarting] = useState(false);
   const [threadCreated, setThreadCreated] = useState(draft === undefined);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +97,8 @@ export function NewSandboxSheet() {
           threadId,
           providerId: provider.id,
           options: resolved.values,
-          forwardAgentSignIns: forwardSignIns,
+          // The server cannot copy agent sign-ins to a sandbox yet.
+          forwardAgentSignIns: false,
         },
       },
       { reportFailure: false },
@@ -170,15 +170,6 @@ export function NewSandboxSheet() {
               onChange={(id, value) => setValues({ ...values, [id]: value })}
             />
           )}
-          <GroupedSection>
-            <ToggleRow
-              title={m(msg("Pass agent sign-ins"))}
-              description={m(msg("Copy this machine's agent sign-ins to the sandbox."))}
-              value={forwardSignIns}
-              disabled={starting}
-              onChange={setForwardSignIns}
-            />
-          </GroupedSection>
           <Button
             label={starting ? m(msg("Starting sandbox…")) : m(msg("Start sandbox"))}
             tone="primary"

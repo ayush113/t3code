@@ -256,18 +256,21 @@ function SandboxProviderDialog({
 
   const save = () => {
     if (!canSave) return;
-    updateSettings({
-      sandboxProviders: {
-        [provider.id]: {
-          driver: provider.driver.kind,
-          ...(saved?.label ? { label: saved.label } : {}),
-          apiKey,
-          settings,
-          enabled,
+    updateSettings(
+      {
+        sandboxProviders: {
+          [provider.id]: {
+            driver: provider.driver.kind,
+            ...(saved?.label ? { label: saved.label } : {}),
+            apiKey,
+            settings,
+            enabled,
+          },
         },
       },
-    });
-    onSaved();
+      // The provider list reads the saved key, so refresh it only once the save lands.
+      { onSaved },
+    );
     onClose();
   };
 

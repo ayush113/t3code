@@ -24,7 +24,6 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListSection } from "../../components/ui/ListSection";
-import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -78,7 +77,6 @@ export function NewSandboxSheet({ route }: StaticScreenProps<SandboxTarget>) {
     usable.find((entry) => entry.configured && entry.problem === null) ??
     null;
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
-  const [forwardSignIns, setForwardSignIns] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const close = () => navigation.goBack();
@@ -122,7 +120,8 @@ export function NewSandboxSheet({ route }: StaticScreenProps<SandboxTarget>) {
         threadId,
         providerId: provider.id,
         options: resolved.values,
-        forwardAgentSignIns: forwardSignIns,
+        // The server cannot copy agent sign-ins to a sandbox yet.
+        forwardAgentSignIns: false,
       },
     });
     setStarting(false);
@@ -188,15 +187,6 @@ export function NewSandboxSheet({ route }: StaticScreenProps<SandboxTarget>) {
               onChange={(id, value) => setValues({ ...values, [id]: value })}
             />
           )}
-          <ListSection>
-            <ListToggleRow
-              label={gt`Pass agent sign-ins`}
-              description={gt`Copy this machine's agent sign-ins to the sandbox.`}
-              value={forwardSignIns}
-              disabled={starting}
-              onValueChange={setForwardSignIns}
-            />
-          </ListSection>
           <Button
             label={gt`Start sandbox`}
             tone="primary"
