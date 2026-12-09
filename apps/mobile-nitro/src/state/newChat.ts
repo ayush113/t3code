@@ -30,6 +30,7 @@ import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
 import { takeReviewComments } from "./reviewComments.ts";
 import { enqueueNewChat } from "./threadOutbox.ts";
+import { readComposerDraft } from "./composerDrafts.ts";
 import { composerSettingsAtom, environmentProjects } from "./threads.ts";
 
 /**
@@ -73,6 +74,15 @@ export const newChatDraftAtom = Atom.make<NewChatDraft | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:new-chat-draft"),
 );
+
+/** The draft became a thread on its host, keeping its composer text there; start a fresh one. */
+export function promoteNewChatDraft(): void {
+  const current = appAtomRegistry.get(newChatDraftAtom) ?? undefined;
+  appAtomRegistry.set(
+    newChatDraftAtom,
+    readPreferences().useLastProjectForNewThreads ? freshDraft(current) : freshDraft(),
+  );
+}
 
 /** Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled. */
 export function beginNewChat(): void {
@@ -185,6 +195,61 @@ export function defaultWorkspaceMode(
     : "local";
 }
 
+function newChatAgentSettings(
+  draft: NewChatDraft,
+  project: EnvironmentProject,
+  config: ServerConfig | null,
+): { readonly modelSelection: ModelSelection | null; readonly runtimeMode: RuntimeMode } {
+  const settings = appAtomRegistry.get(
+    composerSettingsAtom({ environmentId: project.environmentId, threadId: draft.threadId }),
+  );
+  return {
+    modelSelection: settings.modelSelection ?? defaultNewThreadModel(config, project),
+    runtimeMode:
+      settings.runtimeMode !== undefined &&
+      managedRuntimeModeDenial(config?.managedPolicy, settings.runtimeMode) === undefined
+        ? settings.runtimeMode
+        : defaultNewThreadRuntimeMode(config, project),
+  };
+}
+
+/** The `thread.create` fields of a draft's thread, which a sandbox takes before its first message. */
+export interface NewChatSandboxThread {
+  readonly projectId: ProjectId;
+  readonly title: string;
+  readonly modelSelection: ModelSelection;
+  readonly runtimeMode: RuntimeMode;
+  readonly interactionMode: typeof DEFAULT_PROVIDER_INTERACTION_MODE;
+  readonly branch: string | null;
+  readonly worktreePath: null;
+}
+
+/** The thread a draft in `project` makes for a sandbox, or null without a model to start it. */
+export function newChatSandboxThread(
+  draft: NewChatDraft,
+  project: EnvironmentProject,
+  currentBranch: string | null,
+): NewChatSandboxThread | null {
+  const config = appAtomRegistry.get(serverEnvironment.configValueAtom(project.environmentId));
+  const { modelSelection, runtimeMode } = newChatAgentSettings(draft, project, config);
+  if (modelSelection === null) return null;
+  return {
+    projectId: project.id,
+    title: deriveThreadTitleSeed(
+      {
+        text: readComposerDraft(`${project.environmentId}:${draft.threadId}`).text,
+        attachments: [],
+      },
+      mNow,
+    ),
+    modelSelection,
+    runtimeMode,
+    interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+    branch: currentBranch,
+    worktreePath: null,
+  };
+}
+
 /**
  * Saves the thread with its first message to the outbox, which creates it as apps/mobile's outbox
  * delivers a new task. Resolves why it could not be saved or the server refused it, else whether
@@ -212,18 +277,10 @@ export async function startNewChat(input: {
   );
   if (project === null) return { failure: mNow(msg("This project is not loaded yet.")) };
   const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
-  const settings = appAtomRegistry.get(
-    composerSettingsAtom({ environmentId, threadId: draft.threadId }),
-  );
-  const modelSelection = settings.modelSelection ?? defaultNewThreadModel(config, project);
+  const { modelSelection, runtimeMode } = newChatAgentSettings(draft, project, config);
   if (modelSelection === null) {
     return { failure: mNow(msg("No model is available on this environment.")) };
   }
-  const runtimeMode =
-    settings.runtimeMode !== undefined &&
-    managedRuntimeModeDenial(config?.managedPolicy, settings.runtimeMode) === undefined
-      ? settings.runtimeMode
-      : defaultNewThreadRuntimeMode(config, project);
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))

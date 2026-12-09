@@ -56,6 +56,7 @@ import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
+import { useOffersSandboxes } from "../../state/sandboxes";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
@@ -307,6 +308,7 @@ export function CommandPalette(props: {
     serverConfigs.get(triageEnvironmentId)?.environment.capabilities.triage === true;
   const canShareWithGuest = useCanShareWithGuest(activeThreadRef?.environmentId ?? null);
   const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
+  const offersSandboxes = useOffersSandboxes(activeThreadRef?.environmentId ?? null);
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
   const contentMatchByKey = useMemo(
     () =>
@@ -489,6 +491,20 @@ export function CommandPalette(props: {
           run: () => navigation.navigate("ThreadHandoff", activeThreadRef),
         });
       }
+      if (
+        offersSandboxes &&
+        activeThread != null &&
+        threadCanStartHandoff(activeThread.handoff) &&
+        threadRuntimeCanArchive(activeThread.runtime)
+      ) {
+        actions.push({
+          key: "newSandbox",
+          kind: "action",
+          title: gt`Run on new sandbox…`,
+          searchTerms: ["sandbox", "vm", "cloud", "boat", "run on", "machine"],
+          run: () => navigation.navigate("NewSandbox", activeThreadRef),
+        });
+      }
     }
     const projectItems: CommandPaletteItem[] = sidebarOrderedProjects
       .filter((project) => project.archivedAt == null)
@@ -556,6 +572,7 @@ export function CommandPalette(props: {
     canTriage,
     canShareWithGuest,
     canMoveThreads,
+    offersSandboxes,
     canMoveWorkspace,
     navigation,
     projects,

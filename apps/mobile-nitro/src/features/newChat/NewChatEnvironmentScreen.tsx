@@ -2,12 +2,19 @@ import { useAtomValue } from "@effect/atom-react";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { useState } from "react";
-import { useNavigation } from "nitro-ui-navigation";
+import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import type { DetailRoutes } from "../../routes.ts";
 import { environmentCatalog, environmentPresentations } from "../../state/environments.ts";
-import { type NewChatDraft, newChatDraftAtom, updateNewChat } from "../../state/newChat.ts";
+import {
+  type NewChatDraft,
+  newChatDraftAtom,
+  newChatSandboxThread,
+  updateNewChat,
+} from "../../state/newChat.ts";
+import { useOffersSandboxes } from "../../state/sandboxes.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -150,8 +157,14 @@ function EnvironmentRow(props: {
 function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
   const theme = useTheme();
   const m = useMessages();
-  const navigation = useNavigation();
-  const { targets, allProjects, environmentId, project } = useNewChatContext(props.draft);
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const { targets, allProjects, environmentId, project, isScratchDraft, currentBranch } =
+    useNewChatContext(props.draft);
+  const offersSandboxes = useOffersSandboxes(environmentId);
+  const sandboxThread =
+    offersSandboxes && !isScratchDraft && project !== null
+      ? newChatSandboxThread(props.draft, project, currentBranch)
+      : null;
   const select = (chosen: EnvironmentId) => {
     if (chosen !== environmentId) {
       // The same project on the other machine, matched by title as apps/mobile falls back to.
@@ -205,6 +218,39 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
           </View>
         ) : (
           <GroupedSection key="environments">{renderRows(targets)}</GroupedSection>
+        )}
+        {sandboxThread === null || environmentId === null ? null : (
+          <GroupedSection key="sandbox">
+            <Pressable
+              onPress={() =>
+                navigation.replace("NewSandbox", {
+                  environmentId,
+                  threadId: props.draft.threadId,
+                  draft: sandboxThread,
+                })
+              }
+              layout={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 11,
+                minHeight: 56,
+                paddingLeft: 14,
+                paddingRight: 16,
+              }}
+            >
+              <Icon name="sailboat" size={18} color={theme.iconMuted} />
+              <Text
+                fontSize={16}
+                fontWeight="medium"
+                color={theme.foreground}
+                numberOfLines={1}
+                layout={{ flex: 1 }}
+              >
+                {m(msg("Run on new sandbox…"))}
+              </Text>
+              <Icon name="chevron.right" size={12} color={theme.iconMuted} />
+            </Pressable>
+          </GroupedSection>
         )}
       </ScrollPage>
     </View>

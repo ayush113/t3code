@@ -104,6 +104,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
       return "voice";
     case "Providers":
       return "providers";
+    case "Sandboxes":
+      return "sandboxes";
     case "ServerSettings":
       return typeof detail.params.page === "string" ? detail.params.page : null;
     case "ScheduledTasks":
@@ -361,6 +363,20 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`auth`,
           ],
           open: openPage("Providers"),
+        },
+        {
+          id: "sandboxes",
+          icon: "sailboat",
+          title: m(msg("Sandboxes")),
+          disabled: noServer,
+          terms: [
+            msg({ context: "settings search keyword" })`sandbox`,
+            msg({ context: "settings search keyword" })`virtual machine`,
+            "VM",
+            "boat.dev",
+            msg({ context: "settings search keyword" })`cloud machine`,
+          ],
+          open: openPage("Sandboxes"),
         },
         {
           id: "threads",

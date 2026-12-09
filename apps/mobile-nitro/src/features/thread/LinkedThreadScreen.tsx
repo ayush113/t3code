@@ -21,6 +21,8 @@ import { useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { peerLinkEnvironment } from "../../state/peerLinks.ts";
+import { useIsHostForwardedSandboxThread } from "../../state/sandboxes.ts";
+import { SandboxThreadComposer } from "../sandboxes/SandboxThreadComposer.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
@@ -155,6 +157,10 @@ export function LinkedThreadScreen(props?: { readonly inspector?: LinkedThreadIn
           cache: feedCache,
         });
   const working = projection !== null && isLinkedThreadWorking(projection);
+  const forwardsToSandbox = useIsHostForwardedSandboxThread(
+    target.environmentId,
+    target.viaEnvironmentId,
+  );
   const showHistoryError =
     view !== null && view.thread.historyCursor !== null && view.history.failed;
 
@@ -227,29 +233,47 @@ export function LinkedThreadScreen(props?: { readonly inspector?: LinkedThreadIn
           </>
         )}
       </ScrollPage>
-      <View
-        layout={{
-          marginLeft: insets.left + 12,
-          marginRight: insets.right + 12,
-          marginBottom: Math.max(insets.bottom, 10) + 6,
-          paddingLeft: 16,
-          paddingRight: 16,
-          paddingTop: 12,
-          paddingBottom: 12,
-          gap: 2,
-          borderWidth: 1,
-        }}
-        style={{ background: theme.glassFallback, borderColor: theme.border, cornerRadius: 22 }}
-      >
-        <Text fontSize={14} fontWeight="bold" color={theme.foreground}>
-          {m(msg("Read-only"))}
-        </Text>
-        <Text fontSize={12} color={theme.secondary} numberOfLines={1} iosRenderer="label">
-          {working
-            ? m(msg`On ${{ label: target.label }} via ${{ via }} · Working`)
-            : m(msg`On ${{ label: target.label }} via ${{ via }}`)}
-        </Text>
-      </View>
+      {forwardsToSandbox ? (
+        <View
+          layout={{
+            marginLeft: insets.left + 12,
+            marginRight: insets.right + 12,
+            marginBottom: Math.max(insets.bottom, 10) + 6,
+          }}
+        >
+          <SandboxThreadComposer
+            via={target.viaEnvironmentId}
+            environmentId={target.environmentId}
+            threadId={target.threadId}
+            projection={projection}
+            working={working}
+          />
+        </View>
+      ) : (
+        <View
+          layout={{
+            marginLeft: insets.left + 12,
+            marginRight: insets.right + 12,
+            marginBottom: Math.max(insets.bottom, 10) + 6,
+            paddingLeft: 16,
+            paddingRight: 16,
+            paddingTop: 12,
+            paddingBottom: 12,
+            gap: 2,
+            borderWidth: 1,
+          }}
+          style={{ background: theme.glassFallback, borderColor: theme.border, cornerRadius: 22 }}
+        >
+          <Text fontSize={14} fontWeight="bold" color={theme.foreground}>
+            {m(msg("Read-only"))}
+          </Text>
+          <Text fontSize={12} color={theme.secondary} numberOfLines={1} iosRenderer="label">
+            {working
+              ? m(msg`On ${{ label: target.label }} via ${{ via }} · Working`)
+              : m(msg`On ${{ label: target.label }} via ${{ via }}`)}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

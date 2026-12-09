@@ -37,7 +37,9 @@ export function SettingsRow(props: {
   const onPress = () => {
     if (props.target) {
       if (inList) openSettings(navigation, props.target);
-      else navigation.navigate(props.target);
+      // TypeScript relates a union argument to these overloads only up to 25 members; every
+      // target is a settings route without params.
+      else navigation.navigate(props.target as "SettingsAbout");
     } else if (props.fullScreenTarget) {
       navigation.navigate(props.fullScreenTarget);
     } else {

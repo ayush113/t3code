@@ -46,6 +46,8 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import type { LinkedThreadRouteParams } from "./linkedThreadRoute";
 import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar";
+import { SandboxThreadComposer } from "../sandboxes/SandboxThreadComposer";
+import { useIsHostForwardedSandboxThread } from "../../state/sandboxes";
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
@@ -405,6 +407,10 @@ export function LinkedThreadView(props: {
     [historyHasMore, historyLeadingItemId, historyLoading, linkedThreadKey, showHistoryError],
   );
   const working = projection !== null && isLinkedThreadWorking(projection);
+  const forwardsToSandbox = useIsHostForwardedSandboxThread(
+    target.environmentId,
+    target.viaEnvironmentId,
+  );
   const connection = useConnectLinkedEnvironment(target);
   const connectState = connection.state;
   const openThread = useOpenLinkedThread();
@@ -592,44 +598,54 @@ export function LinkedThreadView(props: {
           className="gap-2 px-3 pt-1.5"
           style={{ paddingBottom: Math.max(insets.bottom, 10) + 6 }}
         >
-          <LinkedThreadComposer
-            label={label}
-            via={via}
-            working={working}
-            action={
-              <Button
-                tone="secondary"
-                label={gt`Connect to interact`}
-                loading={connectState.phase === "connecting"}
-                onPress={() => void connect()}
-              />
-            }
-            notice={
-              connectState.phase === "connecting" ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  className="px-2 text-xs text-foreground-muted"
-                >
-                  {gt`Connecting to ${{ environment: label }}...`}
-                </Text>
-              ) : connectState.phase === "unreachable" ? (
-                <View
-                  accessibilityLiveRegion="polite"
-                  className="gap-1 rounded-2xl border border-danger-border bg-danger px-3.5 py-3"
-                >
-                  <Text className="font-t3-medium text-sm text-danger-foreground">
-                    {gt`${{ label: connectState.label }} is not reachable from this device`}
+          {forwardsToSandbox ? (
+            <SandboxThreadComposer
+              via={target.viaEnvironmentId}
+              environmentId={target.environmentId}
+              threadId={target.threadId}
+              projection={projection}
+              working={working}
+            />
+          ) : (
+            <LinkedThreadComposer
+              label={label}
+              via={via}
+              working={working}
+              action={
+                <Button
+                  tone="secondary"
+                  label={gt`Connect to interact`}
+                  loading={connectState.phase === "connecting"}
+                  onPress={() => void connect()}
+                />
+              }
+              notice={
+                connectState.phase === "connecting" ? (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    className="px-2 text-xs text-foreground-muted"
+                  >
+                    {gt`Connecting to ${{ environment: label }}...`}
                   </Text>
-                  <Text className="text-sm text-danger-foreground">
-                    <T>
-                      Join a network it is on, such as its Tailscale network, and try again. You can
-                      keep reading here.
-                    </T>
-                  </Text>
-                </View>
-              ) : null
-            }
-          />
+                ) : connectState.phase === "unreachable" ? (
+                  <View
+                    accessibilityLiveRegion="polite"
+                    className="gap-1 rounded-2xl border border-danger-border bg-danger px-3.5 py-3"
+                  >
+                    <Text className="font-t3-medium text-sm text-danger-foreground">
+                      {gt`${{ label: connectState.label }} is not reachable from this device`}
+                    </Text>
+                    <Text className="text-sm text-danger-foreground">
+                      <T>
+                        Join a network it is on, such as its Tailscale network, and try again. You
+                        can keep reading here.
+                      </T>
+                    </Text>
+                  </View>
+                ) : null
+              }
+            />
+          )}
         </View>
       </ScreenContent>
     </View>
