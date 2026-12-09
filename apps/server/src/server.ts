@@ -112,6 +112,8 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as HandoffGit from "./peer/handoff/HandoffGit.ts";
 import * as HandoffImport from "./peer/handoff/HandoffImport.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
+import * as SandboxDrivers from "./sandbox/SandboxDrivers.ts";
+import * as SandboxEnvironments from "./sandbox/SandboxEnvironments.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
@@ -987,7 +989,23 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
   ),
+  // Reconciles sandboxes with their providers, then stops, resumes and deletes them with their threads.
+  Layer.effectDiscard(
+    SandboxEnvironments.SandboxEnvironments.pipe(Effect.flatMap((sandboxes) => sandboxes.start())),
+  ),
 ).pipe(
+  // Before handoff and links below: a sandbox is a linked environment its thread moves to.
+  Layer.provide(
+    SandboxEnvironments.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          SandboxDrivers.layer,
+          SandboxDrivers.layerRoutes.pipe(Layer.provide(NetService.layer)),
+          ProjectionStoreV2.layer,
+        ),
+      ),
+    ),
+  ),
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
   ),

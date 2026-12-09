@@ -1,7 +1,11 @@
 import {
+  OrchestrationV2Command,
+  OrchestrationV2DispatchCommandResult,
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadStreamItem,
+  isPeerLinkThreadCommand,
+  PEER_LINK_THREAD_COMMAND_ROUTE,
   PEER_LINK_THREAD_HISTORY_ROUTE,
   PEER_LINK_THREAD_ITEM_ROUTE,
   PEER_LINK_THREAD_STREAM_ROUTE,
@@ -9,6 +13,8 @@ import {
   type PeerLinkSubscribeThreadInput,
   type PeerLinkThreadHistoryInput,
   type PeerLinkThreadInput,
+  PeerLinkThreadCommandError,
+  type PeerLinkThreadCommandInput,
   type PeerLinkThreadItemInput,
   PeerLinkThreadReadError,
 } from "@t3tools/contracts";
@@ -56,6 +62,10 @@ export class PeerThreadRelay extends Context.Service<
     readonly item: (
       input: PeerLinkThreadItemInput,
     ) => Effect.Effect<OrchestrationV2GetTurnItemResult, PeerLinkThreadReadError>;
+    /** A send, answer or stop, which the linked environment holds to the link's access. */
+    readonly dispatch: (
+      input: PeerLinkThreadCommandInput,
+    ) => Effect.Effect<OrchestrationV2DispatchCommandResult, PeerLinkThreadCommandError>;
   }
 >()("t3/peer/PeerThreadRelay") {}
 
@@ -66,7 +76,17 @@ const decodeHistoryPage = Schema.decodeUnknownEffect(
   Schema.toCodecJson(OrchestrationV2ThreadHistoryPage),
 );
 const decodeItem = Schema.decodeUnknownEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
-const decodeRefusal = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }));
+const encodeCommand = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2Command));
+const decodeDispatchResult = Schema.decodeUnknownEffect(OrchestrationV2DispatchCommandResult);
+const decodeRefusal = Schema.decodeUnknownOption(
+  Schema.Struct({ error: Schema.String, message: Schema.optionalKey(Schema.String) }),
+);
+
+const asCommandError = ({ reason, label, message }: PeerLinkThreadReadError) =>
+  new PeerLinkThreadCommandError({ reason, label, message });
+
+/** The status a linked environment answers a command it took and refused with. */
+const COMMAND_REFUSED_STATUS = 409;
 
 const unreachable = (label: string, cause?: unknown) =>
   new PeerLinkThreadReadError({
@@ -132,6 +152,7 @@ const make = Effect.gen(function* () {
     input: PeerLinkThreadInput,
     route: string,
     params: Record<string, string>,
+    command?: unknown,
   ): Effect.fn.Return<
     {
       readonly label: string;
@@ -171,16 +192,22 @@ const make = Effect.gen(function* () {
     const resolved = yield* links
       .resolve(input.environmentId)
       .pipe(Effect.mapError((error) => fromLinkError(error, label)));
-    if (resolved.capabilities.linkThreadStream !== true) {
+    if (
+      (command === undefined
+        ? resolved.capabilities.linkThreadStream
+        : resolved.capabilities.linkThreadCommands) !== true
+    ) {
       return yield* fromStatus(404, undefined, label);
     }
     const timeout = PeerLinks.probeTimeout(resolved.url);
     const query = new URLSearchParams({ thread: input.threadId, ...params });
+    const url = `${resolved.url}${route}?${query}`;
     const response = yield* HttpClient.withScope(httpClient)
       .execute(
-        HttpClientRequest.get(`${resolved.url}${route}?${query}`).pipe(
-          HttpClientRequest.setHeaders({ authorization: `Bearer ${resolved.token}` }),
-        ),
+        (command === undefined
+          ? HttpClientRequest.get(url)
+          : HttpClientRequest.post(url).pipe(HttpClientRequest.bodyJsonUnsafe(command))
+        ).pipe(HttpClientRequest.setHeaders({ authorization: `Bearer ${resolved.token}` })),
       )
       .pipe(
         // Bounds the headers only: an open stream stays quiet for as long as the thread does.
@@ -188,7 +215,10 @@ const make = Effect.gen(function* () {
         // Not recorded: listing checks again whether the peer answers.
         Effect.mapError((error) => unreachable(label, error)),
       );
-    if (response.status !== 200) {
+    if (
+      response.status !== 200 &&
+      !(command !== undefined && response.status === COMMAND_REFUSED_STATUS)
+    ) {
       // A refusal whose body never arrives is still the refusal its status names.
       const refusal = yield* response.json.pipe(
         Effect.timeout(timeout),
@@ -261,7 +291,53 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(Stream.withSpan("PeerThreadRelay.subscribe"));
 
+  const dispatch = Effect.fn("PeerThreadRelay.dispatch")(function* (
+    input: PeerLinkThreadCommandInput,
+  ) {
+    const { command } = input;
+    if (!isPeerLinkThreadCommand(command)) {
+      return yield* new PeerLinkThreadCommandError({
+        reason: "unsupported",
+        label: null,
+        message:
+          "A thread on a linked environment takes messages without attachments, answers and stops from here.",
+      });
+    }
+    yield* Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": command.threadId });
+    const body = yield* encodeCommand(command).pipe(Effect.orDie);
+    const answer = yield* open(
+      { environmentId: input.environmentId, threadId: command.threadId },
+      PEER_LINK_THREAD_COMMAND_ROUTE,
+      {},
+      body,
+    ).pipe(
+      Effect.flatMap(({ label, response, timeout }) =>
+        response.json.pipe(
+          // A peer that sends headers and then stalls must not leave the send waiting.
+          Effect.timeout(timeout),
+          Effect.map((json) => ({ label, status: response.status, json })),
+          Effect.mapError((error) => unreachable(label, error)),
+        ),
+      ),
+      Effect.scoped,
+      Effect.mapError(asCommandError),
+    );
+    if (answer.status === COMMAND_REFUSED_STATUS) {
+      return yield* new PeerLinkThreadCommandError({
+        reason: "refused",
+        label: answer.label,
+        message:
+          Option.getOrUndefined(decodeRefusal(answer.json))?.message ??
+          `${answer.label} refused the command.`,
+      });
+    }
+    return yield* decodeDispatchResult(answer.json).pipe(
+      Effect.mapError((error) => asCommandError(unreachable(answer.label, error))),
+    );
+  });
+
   return PeerThreadRelay.of({
+    dispatch,
     subscribe,
     historyPage: Effect.fn("PeerThreadRelay.historyPage")((input) =>
       readJson(

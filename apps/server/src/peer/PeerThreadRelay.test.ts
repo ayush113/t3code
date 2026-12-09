@@ -1,10 +1,14 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import {
+  CommandId,
   EnvironmentId,
   EventId,
+  MessageId,
+  type OrchestrationV2Command,
   type OrchestrationV2StoredEvent,
   OrchestrationV2ThreadStreamItem,
   OrchestrationV2TurnItem,
+  type PeerLinkThreadCommandError,
   type PeerLinkThreadReadError,
   PEER_LINK_THREAD_HISTORY_ROUTE,
   PEER_LINK_THREAD_STREAM_ROUTE,
@@ -36,6 +40,8 @@ import * as ServerHttp from "../http.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
+import * as ServerRuntimeStartup from "../serverRuntimeStartup.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as LinkThreadHttp from "./linkThreadHttp.ts";
 import * as PeerLinks from "./PeerLinks.ts";
@@ -43,7 +49,10 @@ import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./Peer
 import * as PeerThreadRelay from "./PeerThreadRelay.ts";
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
-const box = descriptorOf("environment-box", "Box", { linkThreadStream: true });
+const box = descriptorOf("environment-box", "Box", {
+  linkThreadStream: true,
+  linkThreadCommands: true,
+});
 const boxThread = ThreadId.make("thread:box");
 const boxItem = TurnItemId.make("item:box");
 const input = { environmentId: box.environmentId, threadId: boxThread };
@@ -63,6 +72,12 @@ const archived = (sequence: number): OrchestrationV2StoredEvent => ({
   },
 });
 
+/** What B's command route needs besides its threads: commands run at once. */
+const layerIntake = Layer.mergeAll(
+  Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({ enqueueCommand: (effect) => effect }),
+  Layer.mock(DocumentText.DocumentText)({}),
+);
+
 /**
  * B, serving one thread to its links: `live` feeds the thread's live events, and `closed`
  * completes when B's stream of them is torn down.
@@ -70,8 +85,21 @@ const archived = (sequence: number): OrchestrationV2StoredEvent => ({
 const serveBox = Effect.gen(function* () {
   const live = yield* Queue.unbounded<OrchestrationV2StoredEvent, Cause.Done>();
   const closed = yield* Deferred.make<void>();
+  /** The thread as B holds it, such as which link started it. */
+  const shell = yield* Ref.make(boxShell);
+  /** Commands B ran, in order; `refuseNext` makes B refuse the next one. */
+  const dispatched = yield* Queue.unbounded<unknown>();
+  const refuseNext = yield* Ref.make(false);
   const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
-    getThreadShell: (threadId) => Effect.succeed(threadId === boxThread ? boxShell : null),
+    getThreadShell: (threadId) => (threadId === boxThread ? Ref.get(shell) : Effect.succeed(null)),
+    dispatch: (command) =>
+      Ref.getAndSet(refuseNext, false).pipe(
+        Effect.flatMap((refuse) =>
+          refuse
+            ? Effect.fail(new Error("That run already ended.") as never)
+            : Queue.offer(dispatched, command).pipe(Effect.as({ sequence: 9, storedEvents: [] })),
+        ),
+      ),
     ensureLegacyTranscript: () => Effect.void,
     getThreadSnapshotWindow: () =>
       Effect.succeed({ snapshotSequence: 7, projection: boxProjection } as never),
@@ -83,10 +111,14 @@ const serveBox = Effect.gen(function* () {
   });
   const peer = yield* servePeer(box, Layer.empty, LinkThreadHttp.layer).pipe(
     Effect.provide(
-      Layer.merge(threads, Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
+      Layer.mergeAll(
+        threads,
+        layerIntake,
+        Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
+      ),
     ),
   );
-  return { ...peer, live, closed };
+  return { ...peer, live, closed, shell, dispatched, refuseNext };
 });
 
 /** A, holding the link and relaying B's threads to its own clients. */
@@ -366,7 +398,11 @@ it.effect(
           Layer.mergeAll(LinkThreadHttp.layer, ServerHttp.layerHttpCompression, recordUrls),
         ).pipe(
           Effect.provide(
-            Layer.merge(threads, Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
+            Layer.mergeAll(
+              threads,
+              layerIntake,
+              Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
+            ),
           ),
         );
         const a = yield* makeLaptop;
@@ -433,4 +469,109 @@ it.effect(
         expect(historyUrl).toContain("compactIds=1");
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+const send = (text: string, attachments: ReadonlyArray<never> = []) =>
+  ({
+    type: "message.dispatch",
+    createdBy: "user",
+    creationSource: "mobile",
+    commandId: CommandId.make(`command:${text}`),
+    threadId: boxThread,
+    messageId: MessageId.make(`message:${text}`),
+    text,
+    attachments,
+    dispatchMode: { type: "start_immediately" },
+  }) satisfies OrchestrationV2Command;
+
+const stop = {
+  type: "thread.stop",
+  commandId: CommandId.make("command:stop"),
+  threadId: boxThread,
+} satisfies OrchestrationV2Command;
+
+const refusalOf = (error: PeerLinkThreadCommandError) => ({
+  reason: error.reason,
+  label: error.label,
+});
+
+it.effect("forwards a send to a thread the link started there, and to no other", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveBox;
+      const a = yield* makeLaptop;
+      yield* linkTo(a.links, b, "auto");
+      const session = (yield* b.linkedSessions)[0]!.sessionId;
+      yield* Ref.update(b.shell, (shell) => ({
+        ...shell,
+        linkOrigin: { sessionId: session, label: "Laptop", access: "auto" as const },
+      }));
+
+      expect(
+        yield* a.relay.dispatch({ environmentId: box.environmentId, command: send("hello") }),
+      ).toEqual({ sequence: 9 });
+      expect(yield* Queue.take(b.dispatched)).toMatchObject({
+        type: "message.dispatch",
+        threadId: boxThread,
+        text: "hello",
+      });
+
+      // Below full access, a link changes only work it started, as its agents may.
+      yield* Ref.set(b.shell, boxShell);
+      const refused = yield* a.relay
+        .dispatch({ environmentId: box.environmentId, command: send("again") })
+        .pipe(Effect.flip);
+      expect(refusalOf(refused)).toEqual({ reason: "refused", label: "Box" });
+      expect(refused.message).toContain("only threads it started");
+      expect(yield* Queue.size(b.dispatched)).toBe(0);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("holds a forwarded command to the link's access and passes on the refusal", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveBox;
+      const reader = yield* makeLaptop;
+      yield* linkTo(reader.links, b, "read-only");
+      expect(
+        refusalOf(
+          yield* reader.relay
+            .dispatch({ environmentId: box.environmentId, command: stop })
+            .pipe(Effect.flip),
+        ),
+      ).toEqual({ reason: "refused", label: "Box" });
+
+      // A full-access link acts as the user there, on any thread.
+      const owner = yield* makeLaptop;
+      yield* linkTo(owner.links, b, "full-access");
+      expect(
+        yield* owner.relay.dispatch({ environmentId: box.environmentId, command: stop }),
+      ).toEqual({ sequence: 9 });
+      expect(yield* Queue.take(b.dispatched)).toMatchObject({ type: "thread.stop" });
+
+      // What B refuses reaches the client as B's own refusal.
+      yield* Ref.set(b.refuseNext, true);
+      expect(
+        refusalOf(
+          yield* owner.relay
+            .dispatch({ environmentId: box.environmentId, command: send("late") })
+            .pipe(Effect.flip),
+        ),
+      ).toEqual({ reason: "refused", label: "Box" });
+
+      // Attachments live on this host, so a send with any never leaves it.
+      yield* Ref.set(b.bearers, []);
+      const withFile = send("file", [{ type: "image" } as never]);
+      expect(
+        refusalOf(
+          yield* owner.relay
+            .dispatch({ environmentId: box.environmentId, command: withFile })
+            .pipe(Effect.flip),
+        ),
+      ).toEqual({ reason: "unsupported", label: null });
+      expect(yield* Ref.get(b.bearers)).toEqual([]);
+      expect(yield* Queue.size(b.dispatched)).toBe(0);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
