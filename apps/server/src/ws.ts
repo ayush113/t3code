@@ -2,6 +2,7 @@ import {
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
+  PeerLinkThreadCommandError,
 } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -23,6 +24,7 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
+import * as SandboxEnvironments from "./sandbox/SandboxEnvironments.ts";
 
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -44,8 +46,6 @@ import {
   CommandId,
   authScopeResponse,
   AuthAccessStreamError,
-  SandboxError,
-  PeerLinkThreadCommandError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -2152,6 +2152,7 @@ export const layerWsRpc = (
       const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
       const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
       const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+      const sandboxes = yield* SandboxEnvironments.SandboxEnvironments;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
       const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
       const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
@@ -2665,10 +2666,6 @@ export const layerWsRpc = (
         },
       );
 
-      const sandboxesUnavailable = new SandboxError({
-        reason: "unavailable",
-        message: "This server does not run sandboxes yet.",
-      });
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -3606,25 +3603,36 @@ export const layerWsRpc = (
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(peerThreadRelay.item(input)),
           ),
+        [WS_METHODS.peerLinksDispatchThreadCommand]: Effect.fnUntraced(function* (input) {
+          yield* Effect.annotateCurrentSpan({
+            "orchestration_v2.command_type": input.command.type,
+          });
+          // A message to a stopped sandbox's thread resumes the sandbox first, so it lands.
+          if (input.command.type === "message.dispatch") {
+            yield* sandboxes.ensureRunning(input.command.threadId).pipe(
+              Effect.mapError(
+                (error) =>
+                  new PeerLinkThreadCommandError({
+                    reason: "unreachable",
+                    label: null,
+                    message: error.message,
+                    cause: error,
+                  }),
+              ),
+            );
+          }
+          return yield* peerThreadRelay.dispatch(input);
+        }),
         [WS_METHODS.peerLinksPairClient]: (input) =>
           peerClientPairing.request(input, currentSession),
         [WS_METHODS.peerLinksPairLink]: (input) =>
           peerClientPairing.requestForLink(input, currentSession),
-        // Until the sandbox service lands, this server reports sandboxes as unavailable.
-        [WS_METHODS.sandboxesProviders]: () => Effect.fail(sandboxesUnavailable),
-        [WS_METHODS.sandboxesSubscribe]: () => Stream.fail(sandboxesUnavailable),
-        [WS_METHODS.sandboxesCreate]: () => Effect.fail(sandboxesUnavailable),
-        [WS_METHODS.sandboxesStop]: () => Effect.fail(sandboxesUnavailable),
-        [WS_METHODS.sandboxesResume]: () => Effect.fail(sandboxesUnavailable),
-        [WS_METHODS.sandboxesDelete]: () => Effect.fail(sandboxesUnavailable),
-        [WS_METHODS.peerLinksDispatchThreadCommand]: () =>
-          Effect.fail(
-            new PeerLinkThreadCommandError({
-              reason: "unsupported",
-              label: null,
-              message: "This server does not forward linked thread commands yet.",
-            }),
-          ),
+        [WS_METHODS.sandboxesProviders]: () => sandboxes.providers,
+        [WS_METHODS.sandboxesSubscribe]: () => sandboxes.subscribe,
+        [WS_METHODS.sandboxesCreate]: (input) => sandboxes.create(input),
+        [WS_METHODS.sandboxesStop]: (input) => sandboxes.stop(input),
+        [WS_METHODS.sandboxesResume]: (input) => sandboxes.resume(input),
+        [WS_METHODS.sandboxesDelete]: (input) => sandboxes.delete(input),
         [WS_METHODS.peerLinksAnswerRequest]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(peerLinkRequests.answer(input)),
@@ -4756,6 +4764,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const sandboxes = yield* SandboxEnvironments.SandboxEnvironments;
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",
@@ -4868,6 +4877,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(Layer.succeed(SandboxEnvironments.SandboxEnvironments, sandboxes)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(
