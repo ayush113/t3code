@@ -60,6 +60,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
+import { SandboxSettings } from "./SandboxSettings";
 import { Input } from "../ui/input";
 import {
   Dialog,
@@ -349,6 +350,9 @@ function ConnectionsSettingsContent({
       ...savedEnvironments.filter((environment) => environment.entry.enabled),
     ].filter((environment) => environment.connection.phase !== "unsupported"),
     (environment) => environment.pinned,
+  );
+  const sandboxHosts = loadBalancingEnvironments.filter(
+    (environment) => environment.connection.phase === "connected",
   );
   const [desktopServerExposureMutationError, setDesktopServerExposureMutationError] = useState<
     string | null
@@ -1983,6 +1987,13 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
         : null}
       <LoadBalancingSettings environments={loadBalancingEnvironments} />
       <PullRequestRoutingSettings environments={loadBalancingEnvironments} />
+      {sandboxHosts.map((environment) => (
+        <SandboxSettings
+          key={environment.environmentId}
+          environment={environment}
+          showLabel={sandboxHosts.length > 1}
+        />
+      ))}
     </SettingsPageContainer>
   );
 }

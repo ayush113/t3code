@@ -364,6 +364,10 @@
       "types": "./src/state/peerLinks.ts",
       "default": "./src/state/peerLinks.ts"
     },
+    "./state/sandboxes": {
+      "types": "./src/state/sandboxes.ts",
+      "default": "./src/state/sandboxes.ts"
+    },
     "./state/environmentHttpAuth": {
       "types": "./src/state/environmentHttpAuth.ts",
       "default": "./src/state/environmentHttpAuth.ts"

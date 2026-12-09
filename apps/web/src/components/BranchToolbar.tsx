@@ -14,7 +14,14 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import {
+  CloudIcon,
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  PlusIcon,
+  ScaleIcon,
+} from "lucide-react";
 import {
   Fragment,
   type Ref,
@@ -58,6 +65,7 @@ import {
 } from "./BranchToolbarBranchSelector";
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
+import { openNewSandboxDialog, sandboxesOfferedAtom } from "../state/sandboxes";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
@@ -190,6 +198,7 @@ interface RunContextSelectorProps {
   onUsePreviousWorktree: () => void;
   addTargets: readonly AddProjectTarget[];
   onAddToMachine: (environmentId: EnvironmentId) => void;
+  onNewSandbox: (() => void) | undefined;
 }
 
 const RunContextSelector = memo(function RunContextSelector({
@@ -214,6 +223,7 @@ const RunContextSelector = memo(function RunContextSelector({
   onUsePreviousWorktree,
   addTargets,
   onAddToMachine,
+  onNewSandbox,
 }: RunContextSelectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -382,7 +392,9 @@ const RunContextSelector = memo(function RunContextSelector({
         {...(!isPanel ? composerFloatingLayerProps : {})}
       >
         {availableEnvironments &&
-        ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
+        ((showEnvironmentPicker && onEnvironmentChange) ||
+          addTargets.length > 0 ||
+          onNewSandbox) ? (
           <>
             <MenuGroup>
               <MenuGroupLabel>
@@ -469,6 +481,16 @@ const RunContextSelector = memo(function RunContextSelector({
                     ))}
                   </MenuSubPopup>
                 </MenuSub>
+              ) : null}
+              {onNewSandbox ? (
+                <MenuItem onClick={onNewSandbox}>
+                  <span className={ADD_TO_MACHINE_LABEL_CLASS}>
+                    <CloudIcon className="size-3" />
+                    <span className="min-w-0 truncate">
+                      <T>New sandbox…</T>
+                    </span>
+                  </span>
+                </MenuItem>
               ) : null}
             </MenuGroup>
             {offersWorkspaceModes ? <MenuSeparator /> : null}
@@ -766,8 +788,15 @@ export const BranchToolbar = memo(function BranchToolbar({
   const addTargets = useAddProjectTargets(activeProject, availableEnvironments);
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
+  // Only an unsent thread changes machine here; a started one moves from its thread menu.
+  const sandboxesOffered = useAtomValue(sandboxesOfferedAtom(environmentId));
+  const onNewSandbox =
+    sandboxesOffered && !envLocked && draftId !== undefined
+      ? () => openNewSandboxDialog(threadRef, draftId)
+      : undefined;
   // A project on one machine still gets the picker when it can be added to another.
-  const hasMultipleEnvironments = (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0;
+  const hasMultipleEnvironments =
+    (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0 || onNewSandbox !== undefined;
   const showEnvironmentPicker = hasMultipleEnvironments && onEnvironmentChange !== undefined;
   const activeEnvironmentOption =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
@@ -816,6 +845,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             onUsePreviousWorktree={onUsePreviousWorktree}
             addTargets={addTargets}
             onAddToMachine={onAddToMachine}
+            onNewSandbox={onNewSandbox}
           />
         ) : null}
         {panelSection !== "workspace" ? (
@@ -868,6 +898,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             onUsePreviousWorktree={onUsePreviousWorktree}
             addTargets={addTargets}
             onAddToMachine={onAddToMachine}
+            onNewSandbox={onNewSandbox}
           />
         </div>
       ) : null}
@@ -889,6 +920,7 @@ export const BranchToolbar = memo(function BranchToolbar({
                 availableEnvironments={availableEnvironments}
                 {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
                 {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
+                onNewSandbox={onNewSandbox}
               />
               {showGitControls ? (
                 <Separator
