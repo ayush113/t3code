@@ -152,8 +152,10 @@ export const SandboxRecord = Schema.Struct({
   providerKind: SandboxProviderKind,
   /** The provider's own id, once it made the machine. */
   providerSandboxId: Schema.NullOr(TrimmedNonEmptyString),
-  /** The thread the sandbox runs. It keeps its id when it moves to the sandbox. */
+  /** The thread the sandbox runs, by its id on the host. */
   threadId: ThreadId,
+  /** The same thread's id on the sandbox once it moved there; the move gives it a new one. */
+  remoteThreadId: Schema.NullOr(ThreadId),
   projectId: Schema.NullOr(ProjectId),
   /** The sandbox's environment once linked; its threads are read through this id. */
   environmentId: Schema.NullOr(EnvironmentId),

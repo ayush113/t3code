@@ -153,12 +153,12 @@ export function createSandboxVmRowsAtom(input: {
       for (const record of result.value.sandboxes) {
         if (record.state === "deleted") continue;
         const onSandbox =
-          record.environmentId === null
+          record.environmentId === null || record.remoteThreadId === null
             ? null
             : get(
                 input.threadShellAtom({
                   environmentId: record.environmentId,
-                  threadId: record.threadId,
+                  threadId: record.remoteThreadId,
                 }),
               );
         const title =
@@ -172,10 +172,10 @@ export function createSandboxVmRowsAtom(input: {
           record,
           status: sandboxVmStatus(record, onSandbox),
           title,
-          thread: {
-            environmentId: onSandbox === null ? hostEnvironmentId : record.environmentId!,
-            threadId: record.threadId,
-          },
+          thread:
+            onSandbox === null
+              ? { environmentId: hostEnvironmentId, threadId: record.threadId }
+              : { environmentId: record.environmentId!, threadId: record.remoteThreadId! },
         });
       }
     }

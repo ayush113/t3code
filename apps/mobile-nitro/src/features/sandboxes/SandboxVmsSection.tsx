@@ -177,7 +177,7 @@ function SandboxVmRowView(props: { readonly row: SandboxVmRow; readonly nowMs: n
           ? navigation.push("LinkedThread", {
               viaEnvironmentId: row.hostEnvironmentId,
               environmentId: record.environmentId,
-              threadId: record.threadId,
+              threadId: record.remoteThreadId ?? record.threadId,
               label: record.label,
               title: row.title,
             })

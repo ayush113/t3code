@@ -167,7 +167,10 @@ function SandboxRow({ hostId, record }: { hostId: EnvironmentId; record: Sandbox
   const locale = useLocale();
   const navigate = useNavigate();
   // The thread lives on the sandbox once moved; until then, on the host.
-  const threadRef = scopeThreadRef(record.environmentId ?? hostId, record.threadId);
+  const threadRef =
+    record.environmentId !== null && record.remoteThreadId !== null
+      ? scopeThreadRef(record.environmentId, record.remoteThreadId)
+      : scopeThreadRef(hostId, record.threadId);
   const thread = useThreadShell(threadRef);
   const hostThread = useThreadShell(scopeThreadRef(hostId, record.threadId));
   const nowMs = Date.parse(`${useNowMinute()}:00Z`);
@@ -194,7 +197,7 @@ function SandboxRow({ hostId, record }: { hostId: EnvironmentId; record: Sandbox
         params: {
           viaEnvironmentId: hostId,
           linkedEnvironmentId: record.environmentId,
-          linkedThreadId: record.threadId,
+          linkedThreadId: record.remoteThreadId ?? record.threadId,
         },
       });
       return;

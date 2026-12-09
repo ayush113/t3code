@@ -168,6 +168,7 @@ const fromRow = (row: SandboxRow): Sandbox => ({
     runningSince: utc(row.running_since),
     deleteAt: utc(row.delete_at),
     lastError: row.last_error,
+    remoteThreadId: row.remote_thread_id === null ? null : ThreadId.make(row.remote_thread_id),
   },
   remoteThreadId: row.remote_thread_id === null ? null : ThreadId.make(row.remote_thread_id),
   idleSince: utc(row.idle_since),
