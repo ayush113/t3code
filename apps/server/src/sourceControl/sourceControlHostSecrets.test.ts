@@ -157,6 +157,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
         },
         usageLimitSources,
         textGenerators: {},
+        sandboxProviders: {},
         easDeviceHosts,
         simlockDeviceHosts,
       }),

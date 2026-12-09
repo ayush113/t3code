@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { AuthEnvironmentScope, AuthMcpClientAccess } from "./auth.ts";
 import { EnvironmentId, ThreadId, TrimmedNonEmptyString, TurnItemId } from "./baseSchemas.ts";
+import { OrchestrationV2Command } from "./orchestrationV2.ts";
 
 /**
  * A link from this environment to another one (the peer). This environment
@@ -112,6 +113,32 @@ const PEER_LINK_THREAD_ROUTE_PREFIX = "/api/links/thread";
 export const PEER_LINK_THREAD_STREAM_ROUTE = `${PEER_LINK_THREAD_ROUTE_PREFIX}/stream`;
 export const PEER_LINK_THREAD_HISTORY_ROUTE = `${PEER_LINK_THREAD_ROUTE_PREFIX}/history`;
 export const PEER_LINK_THREAD_ITEM_ROUTE = `${PEER_LINK_THREAD_ROUTE_PREFIX}/item`;
+/** Takes one of `PEER_LINK_THREAD_COMMAND_TYPES` for the thread, as a POST of the command. */
+export const PEER_LINK_THREAD_COMMAND_ROUTE = `${PEER_LINK_THREAD_ROUTE_PREFIX}/command`;
+
+/**
+ * What a client may do to a linked environment's thread through this environment: send, answer
+ * an approval or question, and stop. Attachments stay here, so a command carrying any is refused.
+ */
+const PEER_LINK_THREAD_COMMAND_TYPES = [
+  "message.dispatch",
+  "runtime-request.respond",
+  "thread.user-input.dismiss",
+  "run.interrupt",
+  "thread.stop",
+] as const satisfies ReadonlyArray<OrchestrationV2Command["type"]>;
+
+export type PeerLinkThreadCommand = Extract<
+  OrchestrationV2Command,
+  { readonly type: (typeof PEER_LINK_THREAD_COMMAND_TYPES)[number] }
+>;
+
+export const isPeerLinkThreadCommand = (
+  command: OrchestrationV2Command,
+): command is PeerLinkThreadCommand =>
+  (PEER_LINK_THREAD_COMMAND_TYPES as ReadonlyArray<string>).includes(command.type) &&
+  !(command.type === "message.dispatch" && command.attachments.length > 0) &&
+  !(command.type === "runtime-request.respond" && command.attachmentsByQuestionId !== undefined);
 
 /** A thread on a linked environment, as a client of this environment names it. */
 export const PeerLinkThreadInput = Schema.Struct({
@@ -165,6 +192,37 @@ export class PeerLinkThreadReadError extends Schema.TaggedError<PeerLinkThreadRe
     label: Schema.NullOr(Schema.String),
     message: Schema.String,
     /** The failure underneath, when the read got as far as the link or the linked environment. */
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
+) {}
+
+export const PeerLinkThreadCommandInput = Schema.Struct({
+  /** The linked environment the thread lives in. */
+  environmentId: EnvironmentId,
+  /** One of `PEER_LINK_THREAD_COMMAND_TYPES`; its `threadId` names the thread there. */
+  command: OrchestrationV2Command,
+});
+export type PeerLinkThreadCommandInput = typeof PeerLinkThreadCommandInput.Type;
+
+/** Why a command for a linked environment's thread did not reach it, or what it said back. */
+export class PeerLinkThreadCommandError extends Schema.TaggedError<PeerLinkThreadCommandError>()(
+  "PeerLinkThreadCommandError",
+  {
+    reason: Schema.Literals([
+      "disabled",
+      "unknown_link",
+      "expired",
+      "rejected",
+      "unreachable",
+      "thread_not_found",
+      "incompatible",
+      /** The linked environment took the command and refused it, as it would its own client's. */
+      "refused",
+      /** Not a command this environment forwards, such as one with attachments. */
+      "unsupported",
+    ]),
+    label: Schema.NullOr(Schema.String),
+    message: Schema.String,
     cause: Schema.optionalKey(Schema.Defect()),
   },
 ) {}

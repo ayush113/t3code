@@ -40,6 +40,8 @@ import {
   PeerLinkSubscribeThreadInput,
   PeerLinkThreadItemInput,
   PeerLinkThreadReadError,
+  PeerLinkThreadCommandError,
+  PeerLinkThreadCommandInput,
 } from "./peerLink.ts";
 import {
   ChatGptReconnectProfileInput,
@@ -515,6 +517,15 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  SandboxCreateInput,
+  SandboxDeleteInput,
+  SandboxError,
+  SandboxListResult,
+  SandboxProvidersResult,
+  SandboxRecord,
+  SandboxTargetInput,
+} from "./sandbox.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -650,8 +661,15 @@ export const WS_METHODS = {
   peerLinksSubscribeThread: "peerLinks.subscribeThread",
   peerLinksThreadHistoryPage: "peerLinks.threadHistoryPage",
   peerLinksThreadItem: "peerLinks.threadItem",
+  peerLinksDispatchThreadCommand: "peerLinks.dispatchThreadCommand",
   peerLinksPairClient: "peerLinks.pairClient",
   peerLinksPairLink: "peerLinks.pairLink",
+  sandboxesProviders: "sandboxes.providers",
+  sandboxesSubscribe: "sandboxes.subscribe",
+  sandboxesCreate: "sandboxes.create",
+  sandboxesStop: "sandboxes.stop",
+  sandboxesResume: "sandboxes.resume",
+  sandboxesDelete: "sandboxes.delete",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
@@ -1075,6 +1093,46 @@ const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
+/** Providers set up on this host, with their declared options, and the route new sandboxes use. */
+const WsSandboxesProvidersRpc = Rpc.make(WS_METHODS.sandboxesProviders, {
+  payload: Schema.Struct({}),
+  success: SandboxProvidersResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+/** Every sandbox this host owns, sent whole on subscribe and again on each change. */
+const WsSandboxesSubscribeRpc = Rpc.make(WS_METHODS.sandboxesSubscribe, {
+  payload: Schema.Struct({}),
+  success: SandboxListResult,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+/** Returns once the record exists; provisioning goes on and shows on the subscription. */
+const WsSandboxesCreateRpc = Rpc.make(WS_METHODS.sandboxesCreate, {
+  payload: SandboxCreateInput,
+  success: SandboxRecord,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxesStopRpc = Rpc.make(WS_METHODS.sandboxesStop, {
+  payload: SandboxTargetInput,
+  success: SandboxRecord,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxesResumeRpc = Rpc.make(WS_METHODS.sandboxesResume, {
+  payload: SandboxTargetInput,
+  success: SandboxRecord,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
+const WsSandboxesDeleteRpc = Rpc.make(WS_METHODS.sandboxesDelete, {
+  payload: SandboxDeleteInput,
+  success: SandboxRecord,
+  error: Schema.Union([SandboxError, EnvironmentAuthorizationError]),
+});
+
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Schema.Struct({}),
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
@@ -1123,6 +1181,13 @@ const WsPeerLinksThreadItemRpc = Rpc.make(WS_METHODS.peerLinksThreadItem, {
   payload: PeerLinkThreadItemInput,
   success: OrchestrationV2RpcSchemas.getTurnItem.output,
   error: Schema.Union([PeerLinkThreadReadError, EnvironmentAuthorizationError]),
+});
+
+/** A send, answer or stop for a linked environment's thread, which this environment passes on. */
+const WsPeerLinksDispatchThreadCommandRpc = Rpc.make(WS_METHODS.peerLinksDispatchThreadCommand, {
+  payload: PeerLinkThreadCommandInput,
+  success: OrchestrationV2RpcSchemas.dispatchCommand.output,
+  error: Schema.Union([PeerLinkThreadCommandError, EnvironmentAuthorizationError]),
 });
 
 const WsPeerLinksPairClientRpc = Rpc.make(WS_METHODS.peerLinksPairClient, {
@@ -2748,8 +2813,15 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksSubscribeThreadRpc,
   WsPeerLinksThreadHistoryPageRpc,
   WsPeerLinksThreadItemRpc,
+  WsPeerLinksDispatchThreadCommandRpc,
   WsPeerLinksPairClientRpc,
   WsPeerLinksPairLinkRpc,
+  WsSandboxesProvidersRpc,
+  WsSandboxesSubscribeRpc,
+  WsSandboxesCreateRpc,
+  WsSandboxesStopRpc,
+  WsSandboxesResumeRpc,
+  WsSandboxesDeleteRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerCheckSecretSourceRpc,
   WsServerSearchAcpRegistryRpc,
