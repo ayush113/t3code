@@ -80,6 +80,7 @@ import type { DetailRoutes } from "../../routes.ts";
 import { useDeviceSupportEnabled, useThreadDevicePreviewCount } from "../../state/device.ts";
 import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { useCanMoveThreads } from "../../state/peerLinks.ts";
+import { useOffersSandboxes } from "../../state/sandboxes.ts";
 import { useServerBrowserEnabled, useThreadServerBrowserTabCount } from "../../state/preview.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -508,6 +509,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const isProviderSubagent = shell !== null && isProviderNativeSubagentThread(shell.source);
   const handoffClosesComposer = shell !== null && threadHandoffClosesComposer(shell.handoff);
   const canMoveThreads = useCanMoveThreads(environmentId);
+  const offersSandboxes = useOffersSandboxes(environmentId);
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(environmentId) &&
     shell !== null &&
@@ -717,6 +719,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             icon: "arrow.up.right",
             disabled: !threadRuntimeCanArchive(shell.runtime),
             onPress: () => navigation.push("ThreadHandoff", threadRef),
+          },
+        ]
+      : []),
+    ...(offersSandboxes && canContinueElsewhere
+      ? [
+          {
+            id: "thread-new-sandbox",
+            title: m(msg("Run on new sandbox…")),
+            icon: "cloud",
+            disabled: !threadRuntimeCanArchive(shell.runtime),
+            onPress: () => navigation.push("NewSandbox", threadRef),
           },
         ]
       : []),

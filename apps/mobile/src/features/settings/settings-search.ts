@@ -165,6 +165,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`login`,
     msg({ context: "settings search keyword" })`auth`,
   ],
+  SettingsSandboxes: [
+    msg({ context: "settings search keyword" })`sandbox`,
+    msg({ context: "settings search keyword" })`virtual machine`,
+    "VM",
+    "boat.dev",
+    msg({ context: "settings search keyword" })`cloud machine`,
+  ],
   SettingsEnvironmentSourceControl: [
     "git",
     msg({ context: "settings search keyword" })`pull requests`,

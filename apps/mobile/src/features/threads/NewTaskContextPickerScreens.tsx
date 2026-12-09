@@ -9,6 +9,8 @@ import { shouldCheckoutNewTaskBranch } from "./new-task-context-presentation";
 import type { VcsRef } from "@t3tools/client-runtime/state/vcs";
 import {
   AuthSourceControlWriteScope,
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  ThreadId,
   resolveEnvironmentMachineKind,
   type EnvironmentId,
 } from "@t3tools/contracts";
@@ -53,6 +55,9 @@ import {
   useConnectionDiagnosis,
 } from "../connection/ConnectionDiagnosisDetails";
 import { environmentStatusText } from "../connection/environmentStatusText";
+import { uuidv4 } from "../../lib/uuid";
+import { deriveUnsentThreadTitle } from "../../lib/projectThreadStartTurn";
+import { useOffersSandboxes } from "../../state/sandboxes";
 
 const BRANCH_SEARCH_DEBOUNCE_MS = 150;
 
@@ -214,6 +219,30 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   const insets = useSafeAreaInsets();
   const pinnedEnvironments = flow.environments.filter((environment) => environment.isPinned);
   const otherEnvironments = flow.environments.filter((environment) => !environment.isPinned);
+  const offersSandboxes = useOffersSandboxes(flow.selectedProject?.environmentId ?? null);
+  const project = flow.selectedProject;
+  const model = flow.selectedModel;
+  const openNewSandbox =
+    offersSandboxes && !flow.isScratchDraft && project !== null && model !== null
+      ? () => {
+          void Haptics.selectionAsync();
+          navigation.goBack();
+          navigation.navigate("NewSandbox", {
+            environmentId: project.environmentId,
+            threadId: ThreadId.make(uuidv4()),
+            ...(flow.draftKey === null ? {} : { draftKey: flow.draftKey }),
+            draft: {
+              projectId: project.id,
+              title: deriveUnsentThreadTitle({ text: flow.prompt, attachments: flow.attachments }),
+              modelSelection: model,
+              runtimeMode: flow.runtimeMode,
+              interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+              branch: flow.selectedBranchName,
+              worktreePath: flow.workspaceMode === "worktree" ? null : flow.selectedWorktreePath,
+            },
+          });
+        }
+      : null;
   const renderRows = (environments: typeof flow.environments) => (
     <PickerSurface>
       {environments.map((environment, index) => (
@@ -272,6 +301,22 @@ export function NewTaskEnvironmentPickerRouteScreen() {
             </>
           ) : (
             renderRows(flow.environments)
+          )}
+          {openNewSandbox === null ? null : (
+            <PickerSurface>
+              <Pressable
+                accessibilityRole="button"
+                disabled={flow.switchingToEnvironmentId !== null}
+                onPress={openNewSandbox}
+                className="min-h-14 flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:bg-subtle"
+              >
+                <SymbolView name="sailboat" size={18} tintColorClassName="accent-icon-muted" />
+                <Text className="flex-1 text-base font-t3-medium text-foreground" numberOfLines={1}>
+                  {gt`Run on new sandbox…`}
+                </Text>
+                <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+              </Pressable>
+            </PickerSurface>
           )}
         </ScrollView>
       </ScreenContent>

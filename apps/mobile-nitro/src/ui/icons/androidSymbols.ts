@@ -203,6 +203,9 @@ export const androidSymbolIcons: Record<string, ImageLoader> = {
   "circle.inset.filled": sym_circle_dot,
   clock: sym_clock,
   cloud: sym_cloud,
+  // No boat glyph in this set; the VMs section falls back to the cloud.
+  sailboat: sym_cloud,
+  "sailboat.fill": sym_cloud,
   cpu: sym_cpu,
   cube: sym_box,
   desktopcomputer: sym_device_desktop,

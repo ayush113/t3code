@@ -1,4 +1,5 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { SandboxesScreen } from "../sandboxes/SandboxesScreen.tsx";
 import { msg } from "gt-i18n";
 import type { ComponentType } from "react";
 import { Platform } from "nitro-ui-core";
@@ -72,6 +73,7 @@ const StandardVoiceScreen = standardSettings(VoiceScreen);
 const StandardVoiceModelsScreen = standardSettings(VoiceModelsScreen);
 const StandardCloudVoiceScreen = standardSettings(CloudVoiceScreen);
 const StandardProvidersScreen = standardSettings(ProvidersScreen);
+const StandardSandboxesScreen = standardSettings(SandboxesScreen);
 const StandardSourceControlProviderScreen = standardSettings(SourceControlProviderScreen);
 const StandardIssueTrackerScreen = standardSettings(IssueTrackerScreen);
 const StandardScheduledTasksScreen = standardSettings(ScheduledTasksScreen);
@@ -184,6 +186,12 @@ export function SettingsTab() {
         component={StandardProvidersScreen}
         getId={() => "Providers"}
         options={{ title: m(msg("Providers")) }}
+      />
+      <SettingsStack.Screen
+        name="Sandboxes"
+        component={StandardSandboxesScreen}
+        getId={() => "Sandboxes"}
+        options={{ title: m(msg("Sandboxes")) }}
       />
       <SettingsStack.Screen
         name="ServerSettings"

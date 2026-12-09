@@ -61,6 +61,7 @@ import { selectSplitDetail, useSplitRole } from "../../navigation/splitView.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { beginNewChat, updateNewChat } from "../../state/newChat.ts";
 import { threadHandoffEnvironment } from "../../state/peerLinks.ts";
+import { sandboxEnvironment } from "../../state/sandboxes.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
@@ -1261,6 +1262,12 @@ function ThreadListRowView(props: ThreadRowData) {
           mode: "project",
         });
         return;
+      case "new-sandbox":
+        navigation.push("NewSandbox", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        });
+        return;
       case "continue-elsewhere":
         navigation.push("ThreadHandoff", {
           environmentId: thread.environmentId,
@@ -1318,6 +1325,11 @@ function ThreadListRowView(props: ThreadRowData) {
       offersLinkedEnvironments(config) &&
       thread.handoff?.state !== "departed" &&
       thread.handoff?.state !== "departing";
+    // The sheet says when the host has no provider, so the menu does not ask the host first.
+    const canRunOnSandbox =
+      canContinueElsewhere &&
+      thread.archivedAt === null &&
+      appAtomRegistry.get(sandboxEnvironment.create.permissionAtom(thread.environmentId));
     const snoozeEntries = resolveSnoozeMenu(swipeActions, snoozeGateNow)?.entries ?? [];
     const menu = threadRowMenu({
       thread,
@@ -1332,6 +1344,7 @@ function ThreadListRowView(props: ThreadRowData) {
       canShareWithGuest: canShareWithGuest(sharePermitted, config),
       canMoveWorkspace,
       canContinueElsewhere,
+      canRunOnSandbox,
       canTurnIntoProject:
         thread.worktreePath !== null &&
         project?.isScratch === true &&
@@ -1723,6 +1736,7 @@ function threadRowMenu(input: {
   readonly canShareWithGuest: boolean;
   readonly canMoveWorkspace: boolean;
   readonly canContinueElsewhere: boolean;
+  readonly canRunOnSandbox: boolean;
   readonly canTurnIntoProject: boolean;
   readonly resolve: MessageResolver;
 }): MenuEntry[] {
@@ -1774,6 +1788,16 @@ function threadRowMenu(input: {
             id: "continue-elsewhere",
             title: m(msg("Continue on another machine")),
             image: "arrow.up.right",
+            disabled: !threadRuntimeCanArchive(thread.runtime),
+          },
+        ]
+      : []),
+    ...(input.canRunOnSandbox
+      ? [
+          {
+            id: "new-sandbox",
+            title: m(msg("Run on new sandbox…")),
+            image: "cloud",
             disabled: !threadRuntimeCanArchive(thread.runtime),
           },
         ]

@@ -1,5 +1,6 @@
 import type { IssueCandidatesTarget } from "@t3tools/client-runtime/state/issues";
 import type { DefaultBranchConfirmableAction } from "@t3tools/client-runtime/state/vcs";
+import type { NewChatSandboxThread } from "./state/newChat.ts";
 import type {
   AssetResource,
   EnvironmentId,
@@ -239,6 +240,12 @@ export type DetailRoutes = AddProjectRoutes & {
   ThreadPullRequests: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
   ThreadGuestShare: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
   ThreadHandoff: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+  /** apps/mobile's NewSandboxSheet: Run on → New sandbox. `draft` is an unsent thread to create first. */
+  NewSandbox: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly draft?: NewChatSandboxThread;
+  };
   ThreadWorkspace: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
@@ -323,6 +330,7 @@ export type SettingsRoutes = {
   VoiceModels: { readonly environmentId: EnvironmentId };
   CloudVoice: { readonly environmentId: EnvironmentId };
   Providers: undefined;
+  Sandboxes: undefined;
   ServerSettings: { readonly page: ServerSettingsPage };
   SourceControlProvider: {
     readonly environmentId: EnvironmentId;

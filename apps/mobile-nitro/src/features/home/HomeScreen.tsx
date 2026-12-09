@@ -134,6 +134,8 @@ import {
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic, isListScrolling, waitForScrollIdle } from "../../ui/uikit.ts";
 import { HostPressurePill } from "./HostPressurePill.tsx";
+import { SandboxVmsSection } from "../sandboxes/SandboxVmsSection.tsx";
+import { sandboxVmRowsAtom } from "../../state/sandboxes.ts";
 import * as Actions from "./threadListActions.ts";
 import { ThreadListSelectionBar } from "./ThreadListSelectionBar.tsx";
 import {
@@ -222,6 +224,7 @@ type Rows = {
     readonly sidebarPane: boolean;
   };
   empty: { readonly title: string; readonly detail: string };
+  vms: { readonly sidebarPane: boolean };
 };
 
 const SHELF_PREFERENCE = {
@@ -267,6 +270,7 @@ const renderers: ListRenderers<Rows> = {
     />
   ),
   empty: ({ item }) => <ListEmptyCard title={item.data.title} detail={item.data.detail} />,
+  vms: ({ item }) => <SandboxVmsSection sidebarPane={item.data.sidebarPane} />,
 };
 
 const sameThreadRow = (left: { data: ThreadRowData }, right: { data: ThreadRowData }) =>
@@ -306,6 +310,7 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.sidebarPane === right.data.sidebarPane,
   empty: (left, right) =>
     left.data.title === right.data.title && left.data.detail === right.data.detail,
+  vms: (left, right) => left.data.sidebarPane === right.data.sidebarPane,
 };
 
 function sameListItem<Key extends keyof Rows & string>(
@@ -466,6 +471,7 @@ function ChatsContent() {
   const [query, setQuery] = useState("");
   const searchQuery = query.trim();
   const searching = searchQuery !== "";
+  const hasVms = useAtomValue(sandboxVmRowsAtom, (vms) => vms.length > 0);
   // Results read live rows, so the held list is off screen and catches up meanwhile.
   useThreadListOnScreen(focused && !searching);
   const shells = useAtomValue(
@@ -1300,6 +1306,9 @@ function ChatsContent() {
         data: { hiddenCount: hiddenSettledCount, onPress: showMoreSettled, sidebarPane: inSidebar },
       });
     }
+    if (hasVms && !searching) {
+      listRows.push({ type: "vms", key: "vms", data: { sidebarPane: inSidebar } });
+    }
     const next = [...chips, ...listRows];
     // Retained row versions still incur a native snapshot apply when the source publishes.
     const changed =
@@ -1348,6 +1357,8 @@ function ChatsContent() {
     showMoreSettled,
     rows,
     inSidebar,
+    hasVms,
+    searching,
   ]);
 
   // Cancel and the clear button empty the field in one step; apps/mobile remembers the search then.

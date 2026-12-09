@@ -47,6 +47,7 @@ import { ThreadBackgroundWorkScreen } from "../features/thread/ThreadBackgroundW
 import { NativeChildWorkSheet } from "../features/thread/NativeChildWorkSheet.tsx";
 import { ThreadGuestShareScreen } from "../features/thread/ThreadGuestShareScreen.tsx";
 import { ThreadHandoffSheet } from "../features/thread/ThreadHandoffSheet.tsx";
+import { NewSandboxSheet } from "../features/sandboxes/NewSandboxSheet.tsx";
 import { ThreadPullRequestsScreen } from "../features/thread/ThreadPullRequestsScreen.tsx";
 import { ThreadScreen } from "../features/thread/ThreadScreen.tsx";
 import { ThreadWorkspaceSheet } from "../features/thread/ThreadWorkspaceSheet.tsx";
@@ -298,6 +299,11 @@ export function detailScreens(m: MessageResolver) {
         name="ThreadHandoff"
         component={ThreadHandoffSheet}
         options={{ title: m(msg("Continue on another machine")) }}
+      />
+      <DetailStack.Screen
+        name="NewSandbox"
+        component={NewSandboxSheet}
+        options={{ title: m(msg("New sandbox")) }}
       />
       <DetailStack.Screen
         name="ThreadWorkspace"

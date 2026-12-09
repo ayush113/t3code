@@ -1,4 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { useOffersSandboxes } from "../../state/sandboxes";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -1317,6 +1318,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const handleRename = useCallback(() => onRenameThread(thread), [onRenameThread, thread]);
   const { canOperateThread, triageOnly, canShareWithGuest } = props;
   const canContinueElsewhere = props.canMoveThreads && threadCanStartHandoff(thread.handoff);
+  const canRunOnSandbox =
+    useOffersSandboxes(props.canMoveThreads ? thread.environmentId : null) &&
+    threadCanStartHandoff(thread.handoff) &&
+    thread.archivedAt === null;
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(thread.environmentId) &&
     thread.lineage.relationshipToParent !== "subagent" &&
@@ -1560,6 +1565,16 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             } satisfies MenuAction,
           ]
         : []),
+      ...(canRunOnSandbox
+        ? [
+            {
+              id: "new-sandbox",
+              title: gt`Run on new sandbox…`,
+              image: "cloud",
+              attributes: { disabled: !threadCanArchive(thread.runtime) },
+            } satisfies MenuAction,
+          ]
+        : []),
     ];
     if (snoozedRow) {
       return layoutThreadListV2RowMenuActions(
@@ -1641,6 +1656,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     autoSettleMenuItems,
     canShareWithGuest,
     canContinueElsewhere,
+    canRunOnSandbox,
     canMoveWorkspace,
     onStartMultiSelect,
     thread.runtime,
@@ -1708,6 +1724,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           environmentId: thread.environmentId,
           threadId: thread.id,
           mode: "project",
+        });
+      }
+      if (nativeEvent.event === "new-sandbox") {
+        navigation.navigate("NewSandbox", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
         });
       }
       if (nativeEvent.event === "continue-elsewhere") {
