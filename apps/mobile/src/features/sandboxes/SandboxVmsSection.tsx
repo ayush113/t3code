@@ -21,6 +21,7 @@ import { cn } from "../../lib/cn";
 import { useNowMinuteMs } from "../../lib/clock";
 import { sandboxEnvironment, sandboxVmRowsAtom } from "../../state/sandboxes";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOpenLinkedThreadRead } from "../threads/useOpenLinkedThread";
 import { useOpenThreadLink } from "../threads/useOpenThreadLink";
 
 const STATUS_LABELS: Record<SandboxVmStatus, string | Msg> = {
@@ -108,6 +109,7 @@ function SandboxVmRowView(props: {
   const { row } = props;
   const { record } = row;
   const openThread = useOpenThreadLink(row.hostEnvironmentId);
+  const openLinkedRead = useOpenLinkedThreadRead();
   const stop = useAtomCommand(sandboxEnvironment.stop, "stop sandbox");
   const resume = useAtomCommand(sandboxEnvironment.resume, "resume sandbox");
   const remove = useAtomCommand(sandboxEnvironment.delete, "delete sandbox");
@@ -142,7 +144,19 @@ function SandboxVmRowView(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gt`${{ title: row.title }}, ${{ detail }}`}
-      onPress={() => openThread(row.thread, row.title)}
+      onPress={() =>
+        // A moved thread this app cannot reach directly is read, and driven, through its host.
+        record.environmentId !== null && row.thread.environmentId !== record.environmentId
+          ? openLinkedRead(
+              {
+                environmentId: record.environmentId,
+                threadId: record.remoteThreadId ?? record.threadId,
+              },
+              { viaEnvironmentId: row.hostEnvironmentId, label: record.label },
+              row.title,
+            )
+          : openThread(row.thread, row.title)
+      }
       className={cn(
         "flex-row items-center gap-3 px-4 py-3 active:opacity-70",
         props.separated && "border-t border-border-subtle",
