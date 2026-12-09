@@ -15,7 +15,9 @@ import {
   useComposerDraftStore,
 } from "~/composerDraftStore";
 import { seedDraftModelSelection } from "~/lib/seedDraftModelSelection";
+import { resolveProjectDefaultProviderModelSelection } from "~/providerInstances";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { readEnvironment, readEnvironmentProviders } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import {
   newSandboxThreadAtom,
@@ -83,6 +85,7 @@ function NewSandboxDialog({
     if (provider === null) return null;
     // An unsent draft has no thread on the host yet; make it first so there is one to move.
     const thread = draftId === undefined ? null : draftThreadInput(draftId);
+    if (draftId !== undefined && thread === null) return "no-model" as const;
     if (thread !== null) {
       const created = await createThread({ environmentId: threadRef.environmentId, input: thread });
       if (created._tag === "Failure") return created;
@@ -103,6 +106,16 @@ function NewSandboxDialog({
     if (provider === null || !complete) return;
     onClose();
     void start().then((result) => {
+      if (result === "no-model") {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not start a sandbox on ${{ provider: provider.label }}`,
+            description: gt`Set up an agent and pick a model for this thread first.`,
+          }),
+        );
+        return;
+      }
       if (result === null || result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
       toastManager.add(
@@ -296,9 +309,18 @@ function draftThreadInput(draftId: DraftId) {
   });
   const composer = useComposerDraftStore.getState().getComposerDraft(draftId);
   const provider = composer?.activeProvider ?? null;
+  const settings = readEnvironment(session.environmentId)?.serverConfig?.settings;
+  // A draft nobody picked a model for sends the project default the composer shows.
   const modelSelection =
-    provider === null ? undefined : composer?.modelSelectionByProvider[provider];
-  if (modelSelection === undefined) return null;
+    (provider === null ? undefined : composer?.modelSelectionByProvider[provider]) ??
+    (settings === undefined
+      ? null
+      : resolveProjectDefaultProviderModelSelection(
+          readEnvironmentProviders(session.environmentId) ?? [],
+          settings,
+          session.projectId,
+        ));
+  if (modelSelection === null || modelSelection === undefined) return null;
   return {
     threadId: session.threadId,
     projectId: session.projectId,

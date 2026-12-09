@@ -23169,5 +23169,6 @@
   "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
   "94aba20e84c87395": ["¿Eliminar la VM de «", ["title"], "»?"],
   "df3c5991fe20c0d4": "Se perderá el trabajo hecho en esta VM.",
-  "3623277ba46e1acb": ["Se elimina el ", ["date"], "; se perderá su trabajo"]
+  "3623277ba46e1acb": ["Se elimina el ", ["date"], "; se perderá su trabajo"],
+  "d7053d522589b707": "Primero configura un agente y elige un modelo para este hilo."
 }

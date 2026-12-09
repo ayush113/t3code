@@ -23018,5 +23018,6 @@
   "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
   "94aba20e84c87395": ["Ta bort VM för ”", ["title"], "”?"],
   "df3c5991fe20c0d4": "Arbetet på den här VM:en går förlorat.",
-  "3623277ba46e1acb": ["Tas bort ", ["date"], "; arbetet på den går förlorat"]
+  "3623277ba46e1acb": ["Tas bort ", ["date"], "; arbetet på den går förlorat"],
+  "d7053d522589b707": "Konfigurera först en agent och välj en modell för den här tråden."
 }

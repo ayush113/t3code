@@ -23244,5 +23244,6 @@
   "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
   "94aba20e84c87395": ["VM für „", ["title"], "“ löschen?"],
   "df3c5991fe20c0d4": "Die Arbeit auf dieser VM geht verloren.",
-  "3623277ba46e1acb": ["Wird am ", ["date"], " gelöscht; die Arbeit darauf geht verloren"]
+  "3623277ba46e1acb": ["Wird am ", ["date"], " gelöscht; die Arbeit darauf geht verloren"],
+  "d7053d522589b707": "Richte zuerst einen Agenten ein und wähle ein Modell für diesen Thread."
 }

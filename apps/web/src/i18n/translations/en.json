@@ -22883,5 +22883,6 @@
   "f105ebba00bd4f07": "Could not start a review guide",
   "94aba20e84c87395": ["Delete VM for \"", ["title"], "\"?"],
   "df3c5991fe20c0d4": "Work done on this VM will be lost.",
-  "3623277ba46e1acb": ["Deletes ", ["date"], "; work on it will be lost"]
+  "3623277ba46e1acb": ["Deletes ", ["date"], "; work on it will be lost"],
+  "d7053d522589b707": "Set up an agent and pick a model for this thread first."
 }

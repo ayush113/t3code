@@ -23185,5 +23185,6 @@
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
   "94aba20e84c87395": ["Excluir a VM de \"", ["title"], "\"?"],
   "df3c5991fe20c0d4": "O trabalho feito nesta VM será perdido.",
-  "3623277ba46e1acb": ["Será excluída em ", ["date"], "; o trabalho nela será perdido"]
+  "3623277ba46e1acb": ["Será excluída em ", ["date"], "; o trabalho nela será perdido"],
+  "d7053d522589b707": "Primeiro configure um agente e escolha um modelo para este thread."
 }

@@ -24810,5 +24810,6 @@
   "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
   "94aba20e84c87395": ["Usunąć VM dla „", ["title"], "”?"],
   "df3c5991fe20c0d4": "Praca wykonana na tej VM przepadnie.",
-  "3623277ba46e1acb": ["Zostanie usunięta ", ["date"], "; praca na niej przepadnie"]
+  "3623277ba46e1acb": ["Zostanie usunięta ", ["date"], "; praca na niej przepadnie"],
+  "d7053d522589b707": "Najpierw skonfiguruj agenta i wybierz model dla tego wątku."
 }
