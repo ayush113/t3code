@@ -1615,6 +1615,14 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "sandboxes",
+    title: msg("Sandboxes"),
+    to: "/settings/connections",
+    searchTerms: [
+      msg("cloud vm virtual machine boat provider api key run on remote ssh tailscale idle stop"),
+    ],
+  },
+  {
     id: "secret-providers",
     title: msg("Secret providers"),
     to: "/settings/secrets",

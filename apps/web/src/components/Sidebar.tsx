@@ -189,6 +189,7 @@ import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
+import { openNewSandboxDialog, readSandboxesOffered } from "../state/sandboxes";
 import {
   buildThreadRouteParams,
   resolveActiveThreadRouteRef,
@@ -3161,6 +3162,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               canContinueElsewhere:
                 threadCanStartHandoff(thread.handoff) &&
                 readCanMoveThreads(threadRef.environmentId),
+              canContinueOnSandbox:
+                threadCanStartHandoff(thread.handoff) &&
+                readSandboxesOffered(threadRef.environmentId),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canRename: !fromSearch,
               canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
@@ -3315,6 +3319,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "continue-elsewhere":
             openThreadHandoffDialog(threadRef);
+            return;
+          case "continue-on-sandbox":
+            openNewSandboxDialog(threadRef);
             return;
           case "regenerate-title": {
             if (isRegeneratingTitle) return;

@@ -1,6 +1,13 @@
 import {
+  type CommandId,
   type EnvironmentId,
   isMovedThreadId,
+  MessageId,
+  type OrchestrationV2Command,
+  type OrchestrationV2CreationSource,
+  type ProviderApprovalDecision,
+  type RuntimeRequestId,
+  type ThreadId,
   linkOriginIsFenced,
   type OrchestrationV2ThreadShell,
   type PeerLinkSummary,
@@ -147,6 +154,14 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
       label: "environment-data:peer-links:thread-item",
       tag: WS_METHODS.peerLinksThreadItem,
       idleTtlMs: 0,
+    }),
+    /**
+     * A send, answer or stop for a linked environment's thread, passed on by `environmentId`. For
+     * threads this client cannot reach itself, such as a sandbox only its host reaches.
+     */
+    dispatchThreadCommand: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:peer-links:dispatch-thread-command",
+      tag: WS_METHODS.peerLinksDispatchThreadCommand,
     }),
     /** Asks for a one-time pairing with a linked environment. Its answer is a credential: never cached. */
     pairClient: createEnvironmentRpcCommand(runtime, {
@@ -335,3 +350,40 @@ export function linkThroughRoutes(input: {
   }
   return routes;
 }
+
+/**
+ * Commands a client sends for a linked environment's thread through `dispatchThreadCommand`, the
+ * ones a host forwards. Attachments do not forward, so a send carries text only.
+ */
+export const linkedThreadCommands = {
+  send: (input: {
+    readonly threadId: ThreadId;
+    readonly commandId: CommandId;
+    readonly text: string;
+    readonly creationSource: OrchestrationV2CreationSource;
+  }): OrchestrationV2Command => ({
+    type: "message.dispatch",
+    commandId: input.commandId,
+    createdBy: "user",
+    creationSource: input.creationSource,
+    threadId: input.threadId,
+    messageId: MessageId.make(input.commandId),
+    text: input.text,
+    attachments: [],
+    deliveryIntent: "auto",
+    dispatchMode: { type: "start_immediately" },
+  }),
+  stop: (input: { readonly threadId: ThreadId; readonly commandId: CommandId }) =>
+    ({ type: "thread.stop", ...input }) satisfies OrchestrationV2Command,
+  answerApproval: (input: {
+    readonly threadId: ThreadId;
+    readonly commandId: CommandId;
+    readonly requestId: RuntimeRequestId;
+    readonly decision: ProviderApprovalDecision;
+  }) => ({ type: "runtime-request.respond", ...input }) satisfies OrchestrationV2Command,
+  dismissQuestion: (input: {
+    readonly threadId: ThreadId;
+    readonly commandId: CommandId;
+    readonly requestId: RuntimeRequestId;
+  }) => ({ type: "thread.user-input.dismiss", ...input }) satisfies OrchestrationV2Command,
+};

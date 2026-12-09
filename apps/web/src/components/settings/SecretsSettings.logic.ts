@@ -3,6 +3,7 @@ import {
   CloudSpeechProvider,
   EasDeviceHostConfig,
   isSecretReference,
+  SandboxProviderConfig,
   secretReferencesInSettings,
   type ServerSettings,
   SimlockDeviceHostConfig,
@@ -23,6 +24,7 @@ type SecretUseSettings = Pick<
   | "sourceControlHosts"
   | "usageLimitSources"
   | "textGenerators"
+  | "sandboxProviders"
   | "easDeviceHosts"
   | "simlockDeviceHosts"
   | "cloudSpeechCredentials"
@@ -105,6 +107,14 @@ export function secretProviderUses(
         `text-generator:${id}`,
         generator.label ?? generator.baseUrl,
         generator,
+      ),
+    ),
+    ...Object.entries(settings.sandboxProviders).flatMap(([id, provider]) =>
+      uses(
+        { settingsSchema: SandboxProviderConfig },
+        `sandbox-provider:${id}`,
+        provider.label ?? id,
+        provider,
       ),
     ),
     ...settings.easDeviceHosts.flatMap((host) =>

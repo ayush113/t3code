@@ -6,7 +6,10 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
+import { useAtomValue } from "@effect/atom-react";
 import { useEnvironment } from "../../state/environments";
+import { peerLinkEnvironment } from "../../state/peerLinks";
+import { sandboxReachedThroughHostAtom } from "../../state/sandboxes";
 import {
   linkedThreadItemSource,
   useConnectLinkedEnvironment,
@@ -25,6 +28,7 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import type { MessagesTimelineHistoryControls } from "./MessagesTimeline";
 import { ReadOnlyThreadTimeline } from "./ReadOnlyThreadTimeline";
+import { LinkedThreadForwardComposer } from "./LinkedThreadForwardComposer";
 
 /**
  * Stands where a composer would: the thread takes no messages from here. `action` is the one way
@@ -175,6 +179,34 @@ export function LinkedThread(props: {
     </p>
   ));
   const working = projection !== null && isLinkedThreadWorking(projection);
+  // A sandbox only its host reaches takes commands through that host instead of a connection.
+  const isHostReachedSandbox = useAtomValue(
+    sandboxReachedThroughHostAtom(`${surface.viaEnvironmentId}\n${surface.environmentId}`),
+  );
+  const mayForward = useAtomValue(
+    peerLinkEnvironment.dispatchThreadCommand.permissionAtom(surface.viaEnvironmentId),
+  );
+  const forwards = isHostReachedSandbox && mayForward;
+  const composer = (
+    <>
+      {forwards ? (
+        <LinkedThreadForwardComposer
+          surface={surface}
+          projection={projection}
+          working={working}
+          via={via}
+        />
+      ) : (
+        <LinkedThreadComposer
+          label={label}
+          via={via}
+          working={working}
+          notice={connectNotice}
+          action={connectAction}
+        />
+      )}
+    </>
+  );
   const historyControls: MessagesTimelineHistoryControls | undefined =
     view === null || view.thread.historyCursor === null
       ? undefined
@@ -216,13 +248,7 @@ export function LinkedThread(props: {
               )}
             </div>
           </div>
-          <LinkedThreadComposer
-            label={label}
-            via={via}
-            working={false}
-            notice={connectNotice}
-            action={connectAction}
-          />
+          {composer}
         </>
       ) : (
         <ReadOnlyThreadTimeline
@@ -251,13 +277,7 @@ export function LinkedThread(props: {
                   </div>
                 </div>
               )}
-              <LinkedThreadComposer
-                label={label}
-                via={via}
-                working={working}
-                notice={connectNotice}
-                action={connectAction}
-              />
+              {composer}
             </>
           )}
         </ReadOnlyThreadTimeline>

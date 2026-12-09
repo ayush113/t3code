@@ -28,6 +28,7 @@ export type ThreadActionMenuId =
   | "share-guest"
   | "move-workspace"
   | "continue-elsewhere"
+  | "continue-on-sandbox"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -140,6 +141,8 @@ export interface ThreadActionMenuState {
   readonly canShareWithGuest?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canContinueElsewhere?: boolean;
+  /** The thread's machine has a sandbox provider set up and no move is under way. */
+  readonly canContinueOnSandbox?: boolean;
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
@@ -347,6 +350,16 @@ export function buildThreadActionMenuItems(
             label: resolve(msg("Continue on another machine…")),
             icon: "monitor-up",
             // A move waits for nothing: the server refuses one while a turn runs.
+            disabled: state.isRunning,
+          },
+        ]
+      : []),
+    ...(state.canContinueOnSandbox
+      ? [
+          {
+            id: "continue-on-sandbox" as const,
+            label: resolve(msg("Continue on a new sandbox…")),
+            icon: "monitor-up",
             disabled: state.isRunning,
           },
         ]
