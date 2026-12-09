@@ -44,6 +44,8 @@ import {
   CommandId,
   authScopeResponse,
   AuthAccessStreamError,
+  SandboxError,
+  PeerLinkThreadCommandError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -2663,6 +2665,10 @@ export const layerWsRpc = (
         },
       );
 
+      const sandboxesUnavailable = new SandboxError({
+        reason: "unavailable",
+        message: "This server does not run sandboxes yet.",
+      });
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -3604,6 +3610,21 @@ export const layerWsRpc = (
           peerClientPairing.request(input, currentSession),
         [WS_METHODS.peerLinksPairLink]: (input) =>
           peerClientPairing.requestForLink(input, currentSession),
+        // Until the sandbox service lands, this server reports sandboxes as unavailable.
+        [WS_METHODS.sandboxesProviders]: () => Effect.fail(sandboxesUnavailable),
+        [WS_METHODS.sandboxesSubscribe]: () => Stream.fail(sandboxesUnavailable),
+        [WS_METHODS.sandboxesCreate]: () => Effect.fail(sandboxesUnavailable),
+        [WS_METHODS.sandboxesStop]: () => Effect.fail(sandboxesUnavailable),
+        [WS_METHODS.sandboxesResume]: () => Effect.fail(sandboxesUnavailable),
+        [WS_METHODS.sandboxesDelete]: () => Effect.fail(sandboxesUnavailable),
+        [WS_METHODS.peerLinksDispatchThreadCommand]: () =>
+          Effect.fail(
+            new PeerLinkThreadCommandError({
+              reason: "unsupported",
+              label: null,
+              message: "This server does not forward linked thread commands yet.",
+            }),
+          ),
         [WS_METHODS.peerLinksAnswerRequest]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(peerLinkRequests.answer(input)),

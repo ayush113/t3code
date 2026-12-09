@@ -6,6 +6,8 @@ import {
   EasDeviceHostConfig,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
+  SandboxProviderConfig,
+  type SandboxProviderId,
   type ServerSettings,
   type SettingsSecretValue,
   SimlockDeviceHostConfig,
@@ -42,6 +44,7 @@ const providerSecretFields = new Map([
 ]);
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
+const sandboxProviderSecretFields = secretSettingsFields(SandboxProviderConfig);
 const voiceSecretFields = secretSettingsFields(CloudSpeechCredentials);
 const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
 const simlockDeviceHostSecretFields = secretSettingsFields(SimlockDeviceHostConfig);
@@ -218,6 +221,19 @@ function mapSecretFieldGroups(
     ]),
   ) as ServerSettings["textGenerators"];
 
+  const sandboxProviders = Object.fromEntries(
+    Object.entries(settings.sandboxProviders).map(([id, provider]) => [
+      id,
+      mapFields(
+        provider,
+        sandboxProviderSecretFields,
+        (field, serverHost) =>
+          `sandbox-provider-${encode(id)}-${encode(field)}` +
+          (serverHost === null ? "" : `-${encode(serverHost)}`),
+      ),
+    ]),
+  ) as ServerSettings["sandboxProviders"];
+
   const easDeviceHosts = settings.easDeviceHosts.map(
     (host) =>
       mapFields(
@@ -252,6 +268,7 @@ function mapSecretFieldGroups(
     sourceControlHosts,
     usageLimitSources,
     textGenerators,
+    sandboxProviders,
     easDeviceHosts,
     simlockDeviceHosts,
   };
@@ -363,6 +380,12 @@ export function withoutRedirectedSecrets(
         rebound(generator, current.textGenerators[id as ProviderInstanceId], "apiKey", "baseUrl"),
       ]),
     ) as ServerSettings["textGenerators"],
+    sandboxProviders: Object.fromEntries(
+      Object.entries(next.sandboxProviders).map(([id, provider]) => [
+        id,
+        rebound(provider, current.sandboxProviders[id as SandboxProviderId], "apiKey", "driver"),
+      ]),
+    ) as ServerSettings["sandboxProviders"],
     simlockDeviceHosts: next.simlockDeviceHosts.map((host) =>
       rebound(host, simlockHosts.get(host.id), "agentToken", "gatewayUrl"),
     ),

@@ -31,6 +31,16 @@ import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
 import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
 import {
+  DEFAULT_SANDBOX_IDLE_STOP_MINUTES,
+  DEFAULT_SANDBOX_SETTLED_DELETE_DAYS,
+  SANDBOX_ROUTE_SSH,
+  SandboxIdleStopMinutes,
+  SandboxProviderId,
+  SandboxProviderKind,
+  SandboxRouteKind,
+  SandboxSettledDeleteDays,
+} from "./sandbox.ts";
+import {
   EnvironmentMachineKind,
   EnvironmentName,
   ThreadEnvMode,
@@ -1041,6 +1051,35 @@ export const TextGeneratorConfig = Schema.Struct({
 });
 export type TextGeneratorConfig = typeof TextGeneratorConfig.Type;
 
+/**
+ * A sandbox provider set up on this host. The key stays in the secret store; `settings` holds
+ * values for the driver's declared settings fields, which its driver decodes.
+ */
+export const SandboxProviderConfig = Schema.Struct({
+  driver: SandboxProviderKind,
+  label: Schema.optional(TrimmedNonEmptyString),
+  apiKey: SettingsSecretValue.pipe(Schema.withDecodingDefault(Effect.succeed("")), secretSetting),
+  settings: Schema.Record(Schema.String, Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+});
+export type SandboxProviderConfig = typeof SandboxProviderConfig.Type;
+
+/** How every sandbox on this host is reached and how long it lives past its thread's activity. */
+export const SandboxSettings = Schema.Struct({
+  route: SandboxRouteKind.pipe(Schema.withDecodingDefaultKey(Effect.succeed(SANDBOX_ROUTE_SSH))),
+  /** Minutes with nothing pending before a sandbox stops. 0 never stops it for idleness. */
+  idleStopMinutes: SandboxIdleStopMinutes.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SANDBOX_IDLE_STOP_MINUTES)),
+  ),
+  /** Days a settled thread's sandbox is kept; 0 deletes at settle, after moving the thread home. */
+  settledDeleteDays: SandboxSettledDeleteDays.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SANDBOX_SETTLED_DELETE_DAYS)),
+  ),
+});
+export type SandboxSettings = typeof SandboxSettings.Type;
+
 export const TextGeneratorModel = Schema.Struct({
   id: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString,
@@ -1698,6 +1737,18 @@ export const ServerSettings = Schema.Struct({
   secretProviders: Schema.Record(SecretProviderId, SecretProviderConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  sandboxProviders: Schema.Record(SandboxProviderId, SandboxProviderConfig).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  sandboxes: SandboxSettings.pipe(
+    Schema.withDecodingDefault(
+      Effect.succeed({
+        route: SANDBOX_ROUTE_SSH,
+        idleStopMinutes: DEFAULT_SANDBOX_IDLE_STOP_MINUTES,
+        settledDeleteDays: DEFAULT_SANDBOX_SETTLED_DELETE_DAYS,
+      }),
+    ),
+  ),
 
   usageHistoryRetentionDays: UsageHistoryRetentionDays.pipe(
     Schema.withDecodingDefault(Effect.succeed(92)),
@@ -1744,6 +1795,7 @@ const SPARSE_NESTED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "cloudSpeechCredentials",
   "observability",
   "sourceControlWritingStyle",
+  "sandboxes",
 ]);
 
 const LEGACY_PROJECT_OVERRIDE_KEYS = [
@@ -2343,6 +2395,17 @@ export const ServerSettingsPatch = Schema.Struct({
   secretProviders: Schema.optionalKey(
     Schema.Record(SecretProviderId, Schema.NullOr(SecretProviderConfigWrite)),
   ),
+  // Merge per entry like textGenerators; null removes an entry. A redacted key keeps the saved one.
+  sandboxProviders: Schema.optionalKey(
+    Schema.Record(SandboxProviderId, Schema.NullOr(SandboxProviderConfig)),
+  ),
+  sandboxes: Schema.optionalKey(
+    Schema.Struct({
+      route: Schema.optionalKey(SandboxRouteKind),
+      idleStopMinutes: Schema.optionalKey(SandboxIdleStopMinutes),
+      settledDeleteDays: Schema.optionalKey(SandboxSettledDeleteDays),
+    }),
+  ),
 
   usageHistoryRetentionDays: Schema.optionalKey(UsageHistoryRetentionDays),
 
@@ -2394,6 +2457,9 @@ export function requiredScopesForServerSettingsPatch(
       key === "usageLimitSources" ||
       key === "textGenerators" ||
       key === "secretProviders" ||
+      // A provider key spends the user's money and the route decides who reaches the machine.
+      key === "sandboxProviders" ||
+      key === "sandboxes" ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {

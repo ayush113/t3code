@@ -1331,6 +1331,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         "simlockDeviceHosts.[].agentToken",
         "usageLimitSources.*.managementKey",
         "textGenerators.*.apiKey",
+        // No shipped client decodes sandbox providers, so none sees this as a string.
+        "sandboxProviders.*.apiKey",
       ]);
     }),
   );
